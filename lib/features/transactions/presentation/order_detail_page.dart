@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../../core/widgets/product_image.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/ui.dart';
 import '../../payments/data/payment_methods.dart';
 import '../../payments/presentation/payment_method_picker.dart';
 import '../../products/data/product_repository.dart';
@@ -117,11 +121,120 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     if (yes == true && mounted) await _choose('cod');
   }
 
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy)),
+      );
+
+  Widget _row(String label, String value, {bool bold = false}) {
+    final style = TextStyle(
+      fontSize: bold ? 17 : 13,
+      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+      color: bold ? AppColors.pinkDark : null,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Expanded(child: Text(label, style: style)),
+        Text(value, style: style),
+      ]),
+    );
+  }
+
+  List<Widget> _paySection(String method) {
+    final (title, info) = paymentMethods[method]!;
+    final number = RegExp(r'\d{8,}').firstMatch(info)?.group(0);
+    return [
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PaymentMethodPicker(
+              value: method,
+              onChanged: (v) {
+                if (_busy) return;
+                v == 'cod' ? _confirmCod() : _choose(v);
+              },
+            ),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.lavender,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  Text(info,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700)),
+                  if (number != null)
+                    TextButton.icon(
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await Clipboard.setData(ClipboardData(text: number));
+                        messenger.showSnackBar(
+                            const SnackBar(content: Text('Nomor disalin')));
+                      },
+                      icon: const Icon(Icons.copy, size: 16),
+                      label: const Text('Salin Nomor'),
+                    ),
+                  if (method == 'qris')
+                    Image.asset(
+                      'assets/images/qris.png',
+                      height: 220,
+                      errorBuilder: (_, _, _) =>
+                          const Text('Gambar QRIS belum dipasang.'),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '1. Bayar lewat $title sesuai total tagihan.\n'
+              '2. Simpan foto atau tangkapan layar struk.\n'
+              '3. Unggah struk di bawah untuk diperiksa admin.',
+              style: const TextStyle(fontSize: 12, height: 1.6),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Panel(
+        padding: 16,
+        child: Column(
+          children: [
+            const Icon(Icons.cloud_upload_outlined,
+                size: 40, color: AppColors.pinkDark),
+            const Text('Format JPG atau PNG, maksimal 5 MB',
+                style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            PrimaryButton(
+                label: 'Unggah Bukti Pembayaran',
+                busy: _busy,
+                onPressed: _upload),
+          ],
+        ),
+      ),
+      TextButton(
+          onPressed: _busy ? null : _cancel,
+          child: const Text('Batalkan Pesanan')),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = ref.watch(orderProvider(widget.id));
+    final current = order.value;
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Pesanan')),
+      appBar:
+          AppBar(centerTitle: true, title: const Text('Detail Transaksi')),
       body: order.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => MessageView('Pesanan gagal dimuat.',
@@ -130,74 +243,143 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
           final status = o['status'] as String;
           final canPay = status == 'menunggu_pembayaran' ||
               status == 'pembayaran_ditolak';
-          final reason = paymentOf(o)?['rejection_reason'] as String?;
           final method = o['payment_method'] as String;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(o['order_number'] as String,
-                  style: Theme.of(context).textTheme.titleLarge),
-              Text('${orderDate(o)}\nStatus: ${statusLabels[status]}'),
-              if (reason != null) Text('Alasan ditolak: $reason'),
-              const Divider(),
-              for (final i in o['order_items'] as List)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('${i['product_name']} x${i['quantity']}'),
-                  subtitle: Text(i['variant_label'] as String),
-                  trailing: Text(rupiah(
-                      (i['price'] as num) * (i['quantity'] as num))),
+          final reason = paymentOf(o)?['rejection_reason'] as String?;
+          final color = status == 'selesai'
+              ? Colors.green.shade700
+              : status == 'dibatalkan' || status == 'pembayaran_ditolak'
+                  ? Colors.red.shade700
+                  : Colors.deepOrange;
+          return RefreshIndicator(
+            onRefresh: () =>
+                ref.refresh(orderProvider(widget.id).future),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.navy,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('#${o['order_number']}',
+                          style: const TextStyle(
+                              color: AppColors.lavender, fontSize: 12)),
+                      Text(rupiah(o['total'] as num),
+                          style: const TextStyle(
+                              color: AppColors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Tag(statusLabels[status]!, color),
+                        const Spacer(),
+                        Text(orderDate(o),
+                            style: const TextStyle(
+                                color: AppColors.lavender, fontSize: 12)),
+                      ]),
+                    ],
+                  ),
                 ),
-              const Divider(),
-              Text('Metode: ${paymentMethods[method]!.$1}'),
-              Text('Dikirim ke:\n${o['shipping_address']}'),
-              const SizedBox(height: 12),
-              Text('Ongkos kirim: ${rupiah(o['shipping_cost'] as num)}'),
-              Text('Total: ${rupiah(o['total'] as num)}',
-                  style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 16),
-              if (canPay) ...[
-                PaymentMethodPicker(
-                  value: method,
-                  onChanged: (v) {
-                    if (!_busy && v != 'cod') _choose(v);
-                    if (!_busy && v == 'cod') _confirmCod();
-                  },
-                ),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(children: [
-                      Text(paymentMethods[method]!.$2),
-                      if (method == 'qris')
-                        Image.asset(
-                          'assets/images/qris.png',
-                          height: 220,
-                          errorBuilder: (_, _, _) => const Text(
-                              'Gambar QRIS belum dipasang oleh admin.'),
+                if (reason != null) ...[
+                  const SizedBox(height: 12),
+                  Panel(child: Text('Alasan ditolak: $reason')),
+                ],
+                const SizedBox(height: 12),
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _heading('Daftar Produk'),
+                      for (final i in o['order_items'] as List)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(children: [
+                            SizedBox.square(
+                              dimension: 52,
+                              child: ProductImage(i['product_variants']
+                                  ?['products']?['image_url'] as String?),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(i['product_name'] as String,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700)),
+                                  Text(
+                                      '${i['variant_label']}\n'
+                                      '${i['quantity']} x '
+                                      '${rupiah(i['price'] as num)}',
+                                      style: const TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          ]),
                         ),
-                    ]),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                PrimaryButton(
-                    label: 'Unggah Bukti Pembayaran',
-                    busy: _busy,
-                    onPressed: _upload),
-                TextButton(
-                    onPressed: _busy ? null : _cancel,
-                    child: const Text('Batalkan Pesanan')),
-              ],
-              if (status != 'dibatalkan')
-                OutlinedButton(
-                  onPressed: () =>
-                      context.push('/home/order/${widget.id}/invoice'),
-                  child: const Text('Lihat Invoice'),
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _heading('Informasi Pengiriman'),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.location_on_outlined,
+                              color: AppColors.pinkDark),
+                          const SizedBox(width: 8),
+                          Expanded(
+                              child: Text(o['shipping_address'] as String)),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-            ],
+                const SizedBox(height: 12),
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _heading('Rincian Pembayaran'),
+                      _row('Metode', paymentMethods[method]!.$1),
+                      _row('Subtotal', rupiah(o['subtotal'] as num)),
+                      _row('Ongkos Kirim',
+                          rupiah(o['shipping_cost'] as num)),
+                      const Divider(),
+                      _row('Total', rupiah(o['total'] as num), bold: true),
+                    ],
+                  ),
+                ),
+                if (canPay) ...[
+                  const SizedBox(height: 12),
+                  ..._paySection(method),
+                ],
+              ],
+            ),
           );
         },
       ),
+      bottomNavigationBar:
+          current == null || current['status'] == 'dibatalkan'
+              ? null
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: PrimaryButton(
+                      label: 'Lihat Invoice',
+                      onPressed: () =>
+                          context.push('/home/order/${widget.id}/invoice'),
+                    ),
+                  ),
+                ),
     );
   }
 }

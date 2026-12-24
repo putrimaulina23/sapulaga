@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui.dart';
@@ -57,6 +57,11 @@ class _EventsViewState extends ConsumerState<EventsView> {
             ),
           ),
           const SizedBox(height: 10),
+             OutlinedButton.icon(
+            onPressed: () => context.push('/home/my-events'),
+            icon: const Icon(Icons.history),
+            label: const Text('Riwayat Pendaftaran Saya'),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(

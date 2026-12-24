@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/validators.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../data/auth_repository.dart';
 
-class ForgotPasswordPage extends StatefulWidget {
+class ForgotPasswordPage extends ConsumerStatefulWidget {
   const ForgotPasswordPage({super.key});
 
   @override
-  State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
+  ConsumerState<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
 }
 
-class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
+class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
+  bool _busy = false;
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
 
@@ -23,13 +26,19 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     super.dispose();
   }
 
-  void _send() {
+  Future<void> _send() async {
     if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Form valid. Pengiriman email dibuat di Fase 2.'),
-      ),
-    );
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(authRepositoryProvider).sendReset(_email.text.trim());
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tautan dikirim. Cek email di HP ini')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -74,7 +83,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.done,
                 ),
-                PrimaryButton(label: 'Kirim Tautan Pemulihan', onPressed: _send),
+                PrimaryButton(label: 'Kirim Tautan Pemulihan', onPressed: _send, busy: _busy),
                 TextButton(
                   onPressed: () => context.pop(),
                   child: const Text('Kembali ke Halaman Masuk'),

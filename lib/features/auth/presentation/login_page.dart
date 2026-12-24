@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/validators.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../data/auth_repository.dart';
 
-class LoginPage extends StatefulWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> {
+  bool _busy = false;
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -26,13 +30,19 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Form valid. Login Supabase dibuat di Fase 2.'),
-      ),
-    );
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final repo = ref.read(authRepositoryProvider);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('remember', _remember);
+      await repo.signIn(_email.text.trim(), _password.text);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -143,13 +153,13 @@ class _LoginPageState extends State<LoginPage> {
                   ],
                 ),
                 TextButton(
-                  onPressed: () => context.push('/forgot-password'),
+                  onPressed: () => context.go('/login/forgot'),
                   child: const Text('Lupa Kata Sandi?'),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            PrimaryButton(label: 'MASUK', onPressed: _login),
+            PrimaryButton(label: 'MASUK', onPressed: _login, busy: _busy),
             const Divider(height: 28),
             Center(
               child: Wrap(
@@ -157,7 +167,7 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   const Text('Belum punya akun?'),
                   TextButton(
-                    onPressed: () => context.push('/register'),
+                    onPressed: () => context.go('/login/register'),
                     child: const Text('Daftar Sekarang'),
                   ),
                 ],

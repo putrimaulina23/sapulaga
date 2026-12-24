@@ -1,0 +1,171 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/constants/validators.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/primary_button.dart';
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _remember = true;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _login() {
+    if (!_formKey.currentState!.validate()) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Form valid. Login Supabase dibuat di Fase 2.'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.navy,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                children: [
+                  // Cahaya putih agar tulisan navy pada logo terbaca
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        colors: [
+                          AppColors.white.withValues(alpha: 0.85),
+                          AppColors.white.withValues(alpha: 0.45),
+                          AppColors.white.withValues(alpha: 0),
+                        ],
+                        stops: const [0, 0.55, 1],
+                      ),
+                    ),
+                    child: Image.asset(
+                      'assets/images/logo_sapulaga.png',
+                      height: 190,
+                      semanticLabel: 'Logo SAPULAGA',
+                    ),
+                  ),
+                  const Text(
+                    'Satu Pusat Layanan Gaya Olahraga.',
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  _buildCard(context),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Perlengkapan Olahraga & Event Kompetisi Resmi',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.lavender, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Selamat Datang!',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Masuk dan temukan kebutuhan olahragamu.',
+              style: TextStyle(color: AppColors.greyText),
+            ),
+            const SizedBox(height: 18),
+            AppTextField(
+              label: 'Email',
+              hint: 'nama@sapulaga.id',
+              icon: Icons.mail_outline,
+              controller: _email,
+              validator: Validators.email,
+              keyboardType: TextInputType.emailAddress,
+            ),
+            AppTextField(
+              label: 'Kata Sandi',
+              hint: 'Masukkan kata sandi',
+              icon: Icons.lock_outline,
+              controller: _password,
+              validator: Validators.loginPassword,
+              isPassword: true,
+              textInputAction: TextInputAction.done,
+            ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Checkbox(
+                      value: _remember,
+                      onChanged: (v) => setState(() => _remember = v ?? false),
+                    ),
+                    const Text('Ingat Saya', style: TextStyle(fontSize: 12)),
+                  ],
+                ),
+                TextButton(
+                  onPressed: () => context.push('/forgot-password'),
+                  child: const Text('Lupa Kata Sandi?'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            PrimaryButton(label: 'MASUK', onPressed: _login),
+            const Divider(height: 28),
+            Center(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Belum punya akun?'),
+                  TextButton(
+                    onPressed: () => context.push('/register'),
+                    child: const Text('Daftar Sekarang'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

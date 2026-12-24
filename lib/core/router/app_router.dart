@@ -9,8 +9,18 @@ import '../../features/auth/presentation/register_page.dart';
 import '../../features/auth/presentation/reset_password_page.dart';
 import '../../features/auth/presentation/splash_page.dart';
 import '../../features/cart/presentation/cart_page.dart';
+import '../../features/checkout/presentation/checkout_page.dart';
 import '../../features/dashboard/presentation/home_page.dart';
+import '../../features/events/presentation/event_detail_page.dart';
+import '../../features/events/presentation/event_register_page.dart';
+import '../../features/events/presentation/my_events_page.dart';
+import '../../features/notifications/presentation/notifications_page.dart';
 import '../../features/products/presentation/product_detail_page.dart';
+import '../../features/profile/presentation/account_page.dart';
+import '../../features/profile/presentation/address_page.dart';
+import '../../features/profile/presentation/edit_profile_page.dart';
+import '../../features/transactions/presentation/invoice_page.dart';
+import '../../features/transactions/presentation/order_detail_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
@@ -61,6 +71,46 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ProductDetailPage(id: state.pathParameters['id']!),
           ),
           GoRoute(path: 'cart', builder: (_, _) => const CartPage()),
+          GoRoute(path: 'address', builder: (_, _) => const AddressPage()),
+          GoRoute(
+            path: 'checkout',
+            builder: (_, state) =>
+                CheckoutPage(itemIds: state.extra as List<String>?),
+          ),
+          GoRoute(
+            path: 'event/:id',
+            builder: (_, state) =>
+                EventDetailPage(id: state.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'register',
+                builder: (_, state) =>
+                    EventRegisterPage(id: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+          GoRoute(path: 'my-events', builder: (_, _) => const MyEventsPage()),
+          GoRoute(
+            path: 'edit-profile',
+            builder: (_, _) => const EditProfilePage(),
+          ),
+          GoRoute(path: 'account', builder: (_, _) => const AccountPage()),
+          GoRoute(
+            path: 'notifications',
+            builder: (_, _) => const NotificationsPage(),
+          ),
+          GoRoute(
+            path: 'order/:id',
+            builder: (_, state) =>
+                OrderDetailPage(id: state.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'invoice',
+                builder: (_, state) =>
+                    InvoicePage(id: state.pathParameters['id']!),
+              ),
+            ],
+          ),
         ],
       ),
       GoRoute(path: '/admin', builder: (_, _) => const AdminHomePage()),

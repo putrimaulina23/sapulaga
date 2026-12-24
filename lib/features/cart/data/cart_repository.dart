@@ -56,7 +56,9 @@ class CartRepository {
     ];
   }
 
-  Future<void> add(Variant variant, int quantity) async {
+  /// Mengembalikan ID item. replace: pakai jumlah ini (untuk Beli Sekarang)
+  Future<String> add(Variant variant, int quantity,
+      {bool replace = false}) async {
     final cartId = await _cartId();
     final old = await client
         .from('cart_items')
@@ -64,12 +66,14 @@ class CartRepository {
         .eq('cart_id', cartId)
         .eq('variant_id', variant.id)
         .maybeSingle();
-    final total = quantity + ((old?['quantity'] as int?) ?? 0);
-    await client.from('cart_items').upsert({
+    final total =
+        quantity + (replace ? 0 : (old?['quantity'] as int?) ?? 0);
+    final row = await client.from('cart_items').upsert({
       'cart_id': cartId,
       'variant_id': variant.id,
       'quantity': total > variant.stock ? variant.stock : total,
-    }, onConflict: 'cart_id,variant_id');
+    }, onConflict: 'cart_id,variant_id').select('id').single();
+    return row['id'] as String;
   }
 
   Future<void> setQuantity(String itemId, int quantity) async {

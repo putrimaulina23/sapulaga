@@ -241,8 +241,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               'GoPay, DANA, atau OVO', const ['gopay', 'dana', 'ovo']),
           option(Icons.payments_outlined, 'Bayar di Tempat (COD)',
               'Bayar tunai saat barang diterima', const ['cod']),
-          option(Icons.credit_card_off, 'Kartu Debit / Kredit',
-              'Belum tersedia (perlu payment gateway)', const []),
         ],
       ),
       bottomNavigationBar: SafeArea(

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/format.dart';
+import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/product_image.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../core/widgets/ui.dart';
 import '../../../payments/data/payment_methods.dart';
@@ -9,12 +12,14 @@ import '../../../transactions/data/order_repository.dart';
 import '../../../transactions/presentation/orders_view.dart';
 import '../../payments/presentation/payments_page.dart';
 import '../../shared/admin_data.dart';
+import '../../shared/admin_ui.dart';
 
 final adminOrdersProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
   return db
       .from('orders')
-      .select('*, order_items(*), payments(*), profiles(full_name, phone)')
+      .select('*, order_items(*, product_variants(products(image_url))), '
+          'payments(*), profiles(full_name, phone)')
       .order('created_at', ascending: false);
 });
 
@@ -62,37 +67,55 @@ class _AdminOrdersViewState extends ConsumerState<AdminOrdersView> {
                   .where((o) => _status == null || o['status'] == _status)
                   .toList();
               if (list.isEmpty) return const MessageView('Belum ada pesanan.');
-              return Column(children: [
-                for (final o in list)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Panel(
-                      padding: 0,
-                      child: ListTile(
-                        title: Text('#${o['order_number']}'),
-                        subtitle: Text('${o['profiles']?['full_name']}\n'
-                            '${rupiah(o['total'] as num)}  '
-                            '${statusLabels[o['status']]}'),
-                        isThreeLine: true,
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  AdminOrderPage(o['id'] as String),
-                            ),
-                          );
-                          if (context.mounted) {
-                            ref.invalidate(adminOrdersProvider);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-              ]);
+              return Column(children: [for (final o in list) _card(o)]);
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _card(Map<String, dynamic> o) {
+    final status = o['status'] as String;
+    final count = (o['order_items'] as List).length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        padding: 14,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Expanded(
+                child: Text('#${o['order_number']}',
+                    style: const TextStyle(fontSize: 12)),
+              ),
+              Tag(statusLabels[status]!, statusColor(status)),
+            ]),
+            const SizedBox(height: 6),
+            Text(o['profiles']?['full_name'] as String? ?? '-',
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w800)),
+            Text('$count produk, total ${rupiah(o['total'] as num)}',
+                style: const TextStyle(fontSize: 12)),
+            const Divider(),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AdminOrderPage(o['id'] as String),
+                    ),
+                  );
+                  if (mounted) ref.invalidate(adminOrdersProvider);
+                },
+                child: const Text('Kelola Pesanan'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -146,76 +169,136 @@ class _AdminOrderPageState extends ConsumerState<AdminOrderPage> {
   Widget build(BuildContext context) {
     final orders = ref.watch(adminOrdersProvider);
     final o = orders.value?.where((e) => e['id'] == widget.id).firstOrNull;
-    final payment = o == null ? null : paymentOf(o);
-    final status = o?['status'] as String?;
+    if (o == null) {
+      return Scaffold(
+        appBar: adminBar('Detail Pesanan'),
+        body: Center(
+          child: orders.isLoading
+              ? const CircularProgressIndicator()
+              : const MessageView('Pesanan tidak ditemukan.'),
+        ),
+      );
+    }
+    final payment = paymentOf(o);
+    final status = o['status'] as String;
+    final next = switch (status) {
+      'diproses' => ('dikirim', 'Tandai Dikirim'),
+      'dikirim' => ('selesai', 'Tandai Selesai'),
+      _ => null,
+    };
+    final canCancel =
+        !const ['selesai', 'dikirim', 'dibatalkan'].contains(status);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Pesanan')),
-      body: o == null
-          ? Center(
-              child: orders.isLoading
-                  ? const CircularProgressIndicator()
-                  : const MessageView('Pesanan tidak ditemukan.'),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
+      appBar: adminBar('Detail Pesanan'),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Panel(
+            padding: 16,
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                  child: Text('#${o['order_number']}',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                Tag(statusLabels[status]!, statusColor(status)),
+              ]),
+              const Divider(),
+              InfoRow('Tanggal', orderDate(o)),
+              InfoRow('Metode',
+                  paymentMethods[o['payment_method']]?.$1 ?? '-'),
+              InfoRow('Total Bayar', rupiah(o['total'] as num),
+                  strong: true),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          Panel(
+            padding: 16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Panel(
-                  padding: 16,
-                  child: Text(
-                    '#${o['order_number']}\n${orderDate(o)}\n'
-                    'Status: ${statusLabels[status]}\n'
-                    'Metode: ${paymentMethods[o['payment_method']]?.$1}',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Panel(
-                  padding: 16,
-                  child: Text('${o['profiles']?['full_name']} '
-                      '(${o['profiles']?['phone'] ?? '-'})\n\n'
-                      'Dikirim ke:\n${o['shipping_address']}'),
-                ),
-                const SizedBox(height: 10),
-                for (final i in o['order_items'] as List)
-                  ListTile(
-                    title: Text('${i['product_name']} x${i['quantity']}'),
-                    subtitle: Text(i['variant_label'] as String),
-                    trailing: Text(rupiah(
-                        (i['price'] as num) * (i['quantity'] as num))),
-                  ),
-                Text('Total: ${rupiah(o['total'] as num)}',
-                    style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 12),
-                if (payment != null)
-                  FilledButton.tonal(
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              VerifyPaymentPage(payment['id'] as String),
-                        ),
-                      );
-                      if (mounted) ref.invalidate(adminOrdersProvider);
-                    },
-                    child: const Text('Periksa Bukti Pembayaran'),
-                  ),
-                if (status == 'diproses')
-                  FilledButton(
-                    onPressed: _busy ? null : () => _set('dikirim'),
-                    child: const Text('Tandai Dikirim'),
-                  ),
-                if (status == 'dikirim')
-                  FilledButton(
-                    onPressed: _busy ? null : () => _set('selesai'),
-                    child: const Text('Tandai Selesai'),
-                  ),
-                if (status != 'selesai' &&
-                    status != 'dikirim' &&
-                    status != 'dibatalkan')
-                  TextButton(
-                    onPressed: _busy ? null : () => _set('dibatalkan'),
-                    child: const Text('Batalkan Pesanan'),
-                  ),
+                const SectionTitle(Icons.person_outline, 'Pelanggan'),
+                Text('${o['profiles']?['full_name']} '
+                    '(${o['profiles']?['phone'] ?? '-'})'),
+                const Divider(height: 24),
+                const SectionTitle(
+                    Icons.location_on_outlined, 'Alamat Pengiriman'),
+                Text(o['shipping_address'] as String),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Panel(
+            padding: 16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionTitle(
+                    Icons.shopping_bag_outlined, 'Daftar Produk'),
+                for (final i in o['order_items'] as List)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(children: [
+                      SizedBox.square(
+                        dimension: 52,
+                        child: ProductImage(i['product_variants']?['products']
+                            ?['image_url'] as String?),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(i['product_name'] as String,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            Text(
+                              '${i['variant_label']}\n${i['quantity']} x '
+                              '${rupiah(i['price'] as num)}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ]),
+                  ),
+                const Divider(),
+                InfoRow('Subtotal', rupiah(o['subtotal'] as num)),
+                InfoRow('Ongkos Kirim', rupiah(o['shipping_cost'] as num)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (payment != null)
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        VerifyPaymentPage(payment['id'] as String),
+                  ),
+                );
+                if (mounted) ref.invalidate(adminOrdersProvider);
+              },
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: const Text('Periksa Bukti Pembayaran'),
+            ),
+          if (canCancel)
+            TextButton(
+              onPressed: _busy ? null : () => _set('dibatalkan'),
+              child: const Text('Batalkan Pesanan'),
+            ),
+        ],
+      ),
+      bottomNavigationBar: next == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: PrimaryButton(
+                    label: next.$2, busy: _busy, onPressed: () => _set(next.$1)),
+              ),
             ),
     );
   }

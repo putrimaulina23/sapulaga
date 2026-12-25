@@ -7,6 +7,7 @@ import '../../../../core/widgets/state_views.dart';
 import '../../../../core/widgets/ui.dart';
 import '../../../payments/data/payment_methods.dart';
 import '../../shared/admin_data.dart';
+import '../../shared/admin_ui.dart';
 
 final adminPaymentsProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
@@ -38,7 +39,7 @@ class PaymentsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Pembayaran')),
+      appBar: adminBar('Pembayaran'),
       body: ref.watch(adminPaymentsProvider).when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => MessageView('Data gagal dimuat.',
@@ -146,7 +147,7 @@ class _VerifyPaymentPageState extends ConsumerState<VerifyPaymentPage> {
           db.storage.from('payment-proofs').createSignedUrl(path, 3600);
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Verifikasi Pembayaran')),
+      appBar: adminBar('Verifikasi Pembayaran'),
       body: p == null
           ? Center(
               child: list.isLoading
@@ -158,26 +159,47 @@ class _VerifyPaymentPageState extends ConsumerState<VerifyPaymentPage> {
               children: [
                 Panel(
                   padding: 16,
-                  child: Text(
-                    '${paymentTitle(p)}\n'
-                    'Metode: ${paymentMethods[p['method']]?.$1 ?? p['method']}\n'
-                    'Nominal: ${rupiah(p['amount'] as num)}\n'
-                    'Status: ${paymentStatusLabels[p['status']]}',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(paymentTitle(p),
+                          style:
+                              const TextStyle(fontWeight: FontWeight.w800)),
+                      const Divider(),
+                      InfoRow('Status',
+                          paymentStatusLabels[p['status']] ?? '-'),
+                      InfoRow('Metode',
+                          paymentMethods[p['method']]?.$1 ?? '-'),
+                      InfoRow('Nominal Transfer', rupiah(p['amount'] as num),
+                          strong: true),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Bukti Pembayaran'),
-                FutureBuilder<String>(
-                  future: _proofUrl,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasData) {
-                      return InteractiveViewer(
-                          child: Image.network(snapshot.data!));
-                    }
-                    return MessageView(snapshot.hasError
-                        ? 'Bukti gagal dimuat.'
-                        : 'Memuat bukti...');
-                  },
+                Panel(
+                  padding: 16,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionTitle(
+                          Icons.image_outlined, 'Bukti Pembayaran'),
+                      FutureBuilder<String>(
+                        future: _proofUrl,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasData) {
+                            return InteractiveViewer(
+                                child: Image.network(snapshot.data!,
+                                    height: 380,
+                                    width: double.infinity,
+                                    fit: BoxFit.contain));
+                          }
+                          return MessageView(snapshot.hasError
+                              ? 'Bukti gagal dimuat.'
+                              : 'Memuat bukti...');
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

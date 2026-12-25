@@ -1,13 +1,22 @@
+#SAPULAGA#
 
-# Motor Bekas Clustering
+Satu Pusat Layanan Gaya Olahraga: aplikasi Android untuk belanja perlengkapan olahraga dan pendaftaran event olahraga.
 
-## Menjalankan
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
+Fitur
 
-Letakkan dataset dengan nama **motor_second.csv** pada folder yang sama.
+#Pengguna#
 
-Kolom dataset yang terdeteksi:
-['model', 'tahun', 'harga', 'transmisi', 'odometer', 'jenis', 'pajak', 'konsumsiBBM', 'mesin']
+Daftar, login, logout, dan lupa kata sandi
+Katalog, pencarian, kategori, detail dan varian produk
+Keranjang, checkout, dan alamat pengiriman
+Unggah bukti pembayaran, riwayat pesanan, dan invoice
+Daftar event, riwayat pendaftaran, dan pembayaran event
+Edit profil, foto profil, dan notifikasi
+
+#Admin#
+
+Dashboard ringkasan
+CRUD produk, kategori, dan event
+Verifikasi pembayaran dan kelola status pesanan
+Kelola peserta event
+Laporan penjualan harian dan bulanan

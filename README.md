@@ -1,4 +1,4 @@
-#SAPULAGA#
+SAPULAGA
 
 Satu Pusat Layanan Gaya Olahraga: aplikasi Android untuk belanja perlengkapan olahraga dan pendaftaran event olahraga.
 

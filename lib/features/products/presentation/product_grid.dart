@@ -71,6 +71,7 @@ class ProductCard extends ConsumerWidget {
             Expanded(
               child: Stack(
                 children: [
+                  const SizedBox(width: double.infinity),
                   Positioned.fill(child: ProductImage(product.imageUrl)),
                   Tag(
                     stock == 0

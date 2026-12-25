@@ -13,6 +13,7 @@ class AppTextField extends StatefulWidget {
     this.isPassword = false,
     this.keyboardType,
     this.textInputAction = TextInputAction.next,
+    this.compact = false,
   });
 
   final String label;
@@ -23,6 +24,7 @@ class AppTextField extends StatefulWidget {
   final bool isPassword;
   final TextInputType? keyboardType;
   final TextInputAction textInputAction;
+  final bool compact;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -34,7 +36,7 @@ class _AppTextFieldState extends State<AppTextField> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: EdgeInsets.only(bottom: widget.compact ? 8 : 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -46,7 +48,7 @@ class _AppTextFieldState extends State<AppTextField> {
               color: AppColors.navy,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           TextFormField(
             controller: widget.controller,
             validator: widget.validator,
@@ -55,6 +57,10 @@ class _AppTextFieldState extends State<AppTextField> {
             obscureText: widget.isPassword && _hidden,
             autocorrect: false,
             decoration: InputDecoration(
+              isDense: widget.compact,
+              contentPadding: widget.compact
+                  ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
+                  : null,
               hintText: widget.hint,
               prefixIcon:
                   widget.icon == null ? null : Icon(widget.icon, size: 20),

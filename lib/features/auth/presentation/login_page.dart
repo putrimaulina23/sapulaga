@@ -47,12 +47,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).height;
     return Scaffold(
       backgroundColor: AppColors.navy,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
@@ -71,7 +73,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     ),
                     child: Image.asset(
                       'assets/images/logo_sapulaga.png',
-                      height: 190,
+                      height: screen * 0.17,
                       semanticLabel: 'Logo SAPULAGA',
                     ),
                   ),
@@ -82,9 +84,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 12),
                   _buildCard(context),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 10),
                   const Text(
                     'Perlengkapan Olahraga & Event Kompetisi Resmi',
                     textAlign: TextAlign.center,
@@ -101,7 +103,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Widget _buildCard(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(24),
@@ -113,15 +115,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           children: [
             Text(
               'Selamat Datang!',
-              style: Theme.of(context).textTheme.headlineMedium,
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineMedium
+                  ?.copyWith(fontSize: 22),
             ),
-            const SizedBox(height: 4),
             const Text(
               'Masuk dan temukan kebutuhan olahragamu.',
-              style: TextStyle(color: AppColors.greyText),
+              style: TextStyle(color: AppColors.greyText, fontSize: 12),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 10),
             AppTextField(
+              compact: true,
               label: 'Email',
               hint: 'nama@sapulaga.id',
               icon: Icons.mail_outline,
@@ -130,6 +135,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               keyboardType: TextInputType.emailAddress,
             ),
             AppTextField(
+              compact: true,
               label: 'Kata Sandi',
               hint: 'Masukkan kata sandi',
               icon: Icons.lock_outline,
@@ -146,6 +152,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Checkbox(
+                      visualDensity: VisualDensity.compact,
                       value: _remember,
                       onChanged: (v) => setState(() => _remember = v ?? false),
                     ),
@@ -158,9 +165,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
             PrimaryButton(label: 'MASUK', onPressed: _login, busy: _busy),
-            const Divider(height: 28),
+            const Divider(height: 12),
             Center(
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,

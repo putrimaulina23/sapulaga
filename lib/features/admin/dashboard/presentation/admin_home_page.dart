@@ -6,9 +6,15 @@ import '../../../../core/utils/format.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../core/widgets/ui.dart';
 import '../../../auth/data/auth_repository.dart';
+import '../../../profile/presentation/edit_profile_page.dart';
 import '../../events/presentation/admin_events_view.dart';
+import '../../events/presentation/participants_view.dart';
+import '../../orders/presentation/admin_orders_view.dart';
+import '../../payments/presentation/payments_page.dart';
 import '../../products/presentation/admin_products_view.dart';
+import '../../reports/presentation/report_page.dart';
 import '../../shared/admin_data.dart';
+import '../../shared/sales_data.dart';
 
 class AdminHomePage extends ConsumerStatefulWidget {
   const AdminHomePage({super.key});
@@ -43,6 +49,11 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
         ]),
         actions: [
           IconButton(
+            tooltip: 'Profil admin',
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => _open(const EditProfilePage()),
+          ),
+          IconButton(
             tooltip: 'Keluar',
             icon: const Icon(Icons.logout),
             onPressed: () => ref.read(authRepositoryProvider).signOut(),
@@ -52,7 +63,9 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
       body: switch (_tab) {
         0 => _dashboard(),
         1 => const AdminProductsView(),
-        _ => const AdminEventsView(),
+        2 => const AdminEventsView(),
+        3 => const AdminOrdersView(),
+        _ => const ParticipantsView(),
       },
       bottomNavigationBar: NavigationBar(
         backgroundColor: AppColors.white,
@@ -66,15 +79,31 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
               icon: Icon(Icons.inventory_2_outlined), label: 'Produk'),
           NavigationDestination(
               icon: Icon(Icons.emoji_events_outlined), label: 'Event'),
+          NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined), label: 'Pesanan'),
+          NavigationDestination(
+              icon: Icon(Icons.how_to_reg_outlined), label: 'Peserta'),
         ],
       ),
     );
   }
 
+  Future<void> _open(Widget page) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) {
+      ref.invalidate(adminStatsProvider);
+      ref.invalidate(salesProvider);
+    }
+  }
+
   Widget _dashboard() {
     final stats = ref.watch(adminStatsProvider);
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(adminStatsProvider.future),
+      onRefresh: () {
+        ref.invalidate(salesProvider);
+        return ref.refresh(adminStatsProvider.future);
+      },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -82,6 +111,32 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
               style: Theme.of(context).textTheme.headlineMedium),
           const Text('Ringkasan toko dan pendaftaran event.'),
           const SizedBox(height: 14),
+          Panel(
+            padding: 16,
+            child: Text(
+              'Total Pendapatan\n${switch (ref.watch(salesProvider).value) {
+                null => '...',
+                final list => rupiah(
+                    list.fold<num>(0, (sum, s) => sum + s.amount)),
+              }}',
+              style: const TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, children: [
+            FilledButton.icon(
+              onPressed: () => _open(const PaymentsPage()),
+              icon: const Icon(Icons.verified_outlined),
+              label: const Text('Verifikasi Pembayaran'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _open(const ReportPage()),
+              icon: const Icon(Icons.bar_chart),
+              label: const Text('Laporan Penjualan'),
+            ),
+          ]),
+          const SizedBox(height: 10),
           stats.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => MessageView('Data gagal dimuat.',

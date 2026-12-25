@@ -1,10 +1,10 @@
-#SAPULAGA
+##SAPULAGA
 
 Satu Pusat Layanan Gaya Olahraga: aplikasi Android untuk belanja perlengkapan olahraga dan pendaftaran event olahraga.
 
 Fitur
 
-#Pengguna
+##Pengguna
 
 Daftar, login, logout, dan lupa kata sandi
 Katalog, pencarian, kategori, detail dan varian produk
@@ -13,7 +13,7 @@ Unggah bukti pembayaran, riwayat pesanan, dan invoice
 Daftar event, riwayat pendaftaran, dan pembayaran event
 Edit profil, foto profil, dan notifikasi
 
-#Admin
+##Admin
 
 Dashboard ringkasan
 CRUD produk, kategori, dan event
